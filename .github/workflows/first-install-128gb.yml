@@ -1,0 +1,32 @@
+name: first-install-128gb
+# Fork-only trigger. Dispatch on the exact release commit, not on newer main.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - run: |
+          python3 - <<'PY'
+          import json, os, platform, urllib.request
+          h=json.loads(os.environ['EVENT_FILE'].read_text()) if False else None
+          event=json.load(open(os.environ['GITHUB_EVENT_PATH']))
+          assert event['inputs']=={}, 'No input parameters are accepted by this branch'
+          sha='989cd27e39b52b74dad43d1f2b20541111d936ca'
+          url='https://api.github.com/repos/UniXNU/UniXNU-sheng/actions/runs/52487804028/artifacts'
+          headers={'Authorization':'Bearer '+os.environ['GITHUB_TOKEN'],'Accept':'application/vnd.github+json'}
+          req=urllib.request.Request(url,headers=headers)
+          upstream=json.load(urllib.request.urlopen(req,timeout=30))
+          arts={a['name']:a.get('digest') for a in upstream['artifacts'] if not a['expired']}
+          assert arts.get('images-macos-16k-all') and arts.get('installation-seed-macos-16k'),arts
+          body={'ref':'files/6spro-8g128-build','inputs':{
+              'os':'macos','page_size':'16k','ram':'8gb','init_data':True,'data_size_gib':'107',
+              'unique_chip_id':format(int.from_bytes(os.urandom(4),'little') or 1,'08x')}}
+          target='https://api.github.com/repos/sunyaoyu/UniXNU-sheng/actions/workflows/package.yml/dispatches'
+          req=urllib.request.Request(target,data=json.dumps(body).encode(),headers={**headers,'Content-Type':'application/json'},method='POST')
+          with urllib.request.urlopen(req,timeout=30) as r: print('Dispatcher status',r.status)
+          PY
