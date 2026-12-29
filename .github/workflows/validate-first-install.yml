@@ -1,5 +1,9 @@
 name: First-install image build
 
+on:
+  push:
+    branches: [files/6spro-8g128-build]
+
 permissions:
   contents: read
   actions: read
