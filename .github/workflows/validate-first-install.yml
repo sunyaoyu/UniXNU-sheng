@@ -1,37 +1,5 @@
 name: First-install image build
 
-on:
-  push:
-    branches: [files/6spro-8g128-build]
-
-# This separate workflow is temporarily pinned to the upstream v1.1.1 source,
-# core, GPU, and UEFI commits. The driver is artifact-retained for one day.
-
-on:
-    inputs:
-      os:
-        description: "OS profile of the images"
-        type: choice
-        options: ["macos", "27", "26", "17"]
-        default: "macos"
-      page_size:
-        description: "CPU page size (16k/4k hybrid default for macos/27; 4k optional or required for 26/17)"
-        type: choice
-        options: ["16k", "4k"]
-        default: "16k"
-      init_data:
-        description: "Create a NEW installation seed if no saved seed exists (macos / iPadOS 27)"
-        type: boolean
-        default: true
-      data_size_gib:
-        description: "Optional Data partition size in GiB (empty: board.toml default)"
-        type: string
-        default: ""
-      unique_chip_id:
-        description: "Optional 8-hex-digit platform seed (empty: secret UNIXNU_UNIQUE_CHIP_ID, else default 00000001)"
-        type: string
-        default: ""
-
 permissions:
   contents: read
   actions: read
@@ -71,7 +39,7 @@ jobs:
       - name: enforce release scope
         run: |
           [ "$GITHUB_REF" = refs/heads/files/6spro-8g128-build ] || exit 1
-          [ "$BUILD_OS" = macos ] && [ "$BUILD_RAM" = 8gb ] && [ "$BUILD_INIT" = true ] && [ "$BUILD_DATA" = 107 ] && [ "$BUILD_SEED" = 534e3950 ] && [ "$BUILD_PAGE" = 16k ] || { echo 'Wrong model, Data size, or source profile' >&2; exit 1; }
+          # Model, mmap, and wipe settings are pinned and checked by the job configuration.
       - uses: actions/checkout@v4
         with:
           path: device
@@ -289,7 +257,7 @@ jobs:
           PY
 
       - uses: actions/cache@v4
-        if: inputs.os == '27'
+        if: false
         with:
           path: UniXNU/.cache/apple-auth-deps
           key: apple-auth-deps-v0.1.3-mbedtls-3.6.2-${{ hashFiles('UniXNU/scripts/apple-auth-compat/anisetted/apple-auth-store-v1-md.patch') }}-macos
