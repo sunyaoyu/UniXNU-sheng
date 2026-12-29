@@ -4,9 +4,6 @@ on:
   workflow_dispatch:
     inputs:
       core_ref:
-        description: Exact pinned core revision for this release
-        type: string
-        default: 8d507acef18c003e276199af3a72edecf27fa881
         description: UniXNU core ref (empty uses pinned configs/companion-pins.toml on tags/main, or matching branch on feature branches)
         type: string
         default: ""
