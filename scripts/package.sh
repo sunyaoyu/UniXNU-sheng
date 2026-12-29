@@ -317,6 +317,49 @@ PY
   fi
 }
 
+# Build the fresh installation seed on the target profile before the kernel.
+# This avoids the stock 210 GiB default on a confirmed 128 GB tablet.
+if [ "$INIT_DATA" = 1 ] && [ "$DRY_RUN" = 0 ] && [ ! -f "$ROOT/out/sheng/$OS_PROFILE/sheng_macos/runtime/data.dbr" ]; then
+  export UNIXNU_DATA_GIB="104"
+  export UNIXNU_LAB_PASSWORD="${UNIXNU_LAB_PASSWORD:-password}"
+  run_unixnu build userdata -D "$DEVICE" --os "$OS_ARG"
+  python3 - <<'PYSEED'
+import json, os, subprocess, sys, uuid
+from pathlib import Path
+root=Path(os.environ["UNIXNU_ROOT"])
+sys.path.insert(0, str(root / "scripts"))
+from unixnu.cli import parser
+from unixnu.config import Context
+ctx=Context(parser().parse_args(["build", "userdata", "-D", os.environ["DEVICE_DIR"], "--os", "macos-27"]))
+assert ctx.board["payload"]["runtime"]["data_gib"] == 104
+seed=ctx.work / "runtime/data.dbr"
+assert not seed.exists(), "Refusing to overwrite existing installation seed"
+import tomllib
+from unixnu.ipsw import Ipsw
+from unixnu.runtime import seed_uuid
+from unixnu.util import sha256_file
+osimg=Ipsw(ctx).disk_image("OS")
+the_tree=ctx.tree
+cmd=[sys.executable, str(root / "scripts/make-macos-data-seed.py"), str(osimg), str(seed), "--gib", "104", "--skip-setup", "--user-stdin", "--auto-login"]
+subprocess.run(cmd, input=json.dumps({"name": "unixnu", "password": os.environ["UNIXNU_LAB_PASSWORD"]}), text=True, check=True, cwd=root)
+# The compiled kernel must bind this seed's UUID and the freshly signed root
+# policies. Keep the generated configuration, so package.sh does not regenerate
+# a 210 GiB blank configuration before the real build.
+old_id=ctx.board["root"]["os_volume_uuid"]
+new_id=seed_uuid(the_tree, seed)
+config=ctx.config_path
+text=config.read_text()
+text=text.replace(old_id, new_id).replace(old_id.lower(), new_id)
+assert new_id in text
+config.write_text(text)
+key=the_tree / "build/verified-root-host/keys"
+assert (key / "owner.pem").is_file() and (key / "owner-public.pem").is_file()
+for window in ctx.board["userdata"]["windows"]:
+    name=window["name"]
+    table=the_tree / f"build/verified-root-{name}/hashes.bin"
+    assert table.is_file() and table.stat().st_size >= 4096
+PYSEED
+fi
 run_unixnu "${RELEASE_ARGS[@]}"
 
 # Resolve active work directory and emit explicit boot-<ram>gb.img target(s).

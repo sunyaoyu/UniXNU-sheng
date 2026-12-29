@@ -21,6 +21,7 @@ from unixnu.userdata import disk_blocks, image_size
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--reuse-policies', action='store_true', help='use the selected profile\'s signed root headers and public key')
+    parser.add_argument('--skip-seed', action='store_true', help='sign root windows now; create seed before package')
     args = parser.parse_args()
     subprocess.run([sys.executable, str(DEVICE / 'scripts/extract-files.py'),
                     '--device', str(DEVICE)], check=True)
@@ -35,27 +36,20 @@ def main():
     seed = Path(ctx.args.data_ramdisk).expanduser().resolve() if ctx.args.data_ramdisk else runtime / 'data.dbr'
     if ctx.args.data_ramdisk and not seed.is_file():
         raise SystemExit(f'Preserved Data seed not found: {seed}')
-    if not seed.exists():
+    if not seed.exists() and not args.skip_seed:
         password = os.environ.get('UNIXNU_LAB_PASSWORD', '')
         if not password or '\0' in password:
             raise SystemExit('Set UNIXNU_LAB_PASSWORD to create the macOS administrator account')
         subprocess.run(['sudo', sys.executable, str(ROOT / 'scripts/make-macos-data-seed.py'),
                         str(source.disk_image('OS')), str(seed), '--gib',
-                        str(ctx.board['payload']['runtime']['data_gib']), '--skip-setup',
+                        '104', '--skip-setup',
                         '--user-stdin', '--auto-login'],
                        input=json.dumps({'name': 'unixnu', 'password': password}).encode(), check=True)
         subprocess.run(['sudo', 'chown', str(os.getuid()), str(seed)], check=True)
     policies = ctx.work / 'policies'
     shipped_policies = ctx.device / 'scripts/policies' / ctx.work.parent.name
     if args.reuse_policies:
-        def has_policy_files(base):
-            return all((base / window['name'] / name).is_file()
-                       for window in ctx.board['userdata']['windows']
-                       for name in ('manifest.header.bin', 'trusted-key.bin', 'verification.json'))
-        if not has_policy_files(policies) and not has_policy_files(shipped_policies):
-            raise SystemExit('Import the selected boot image policies with scripts/import-root-policies.py before reusing them')
-        print('Reusing the selected profile signed root policy inputs.')
-        return
+        raise SystemExit('Fresh 128GB installation requires new root signing; old signed policies may not be reused')
     policies.mkdir(parents=True, exist_ok=True)
     for window in ctx.board['userdata']['windows']:
         name = window['name']

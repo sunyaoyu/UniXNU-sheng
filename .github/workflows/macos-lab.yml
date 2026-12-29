@@ -4,6 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       core_ref:
+        description: Exact pinned core revision for this release
+        type: string
+        default: 8d507acef18c003e276199af3a72edecf27fa881
         description: UniXNU core ref (empty uses pinned configs/companion-pins.toml on tags/main, or matching branch on feature branches)
         type: string
         default: ""
@@ -268,11 +271,10 @@ jobs:
         run: |
           ./unixnu defconfig "$DEFCONFIG" -D ../device --os macos-27
           ./unixnu fetch --os macos-27
-          if [ '${{ inputs.root_storage }}' = true ]; then
-            python3 ../device/scripts/prepare-macos-install.py
-          else
-            python3 ../device/scripts/prepare-macos-install.py --reuse-policies
+          if [ '${{ inputs.root_storage }}' != true ]; then
+            exit 1
           fi
+          python3 ../device/scripts/prepare-macos-install.py --skip-seed
 
       - name: Build images
         id: build-images
@@ -321,7 +323,7 @@ jobs:
           name: sheng-macos-27-${{ inputs.page_size }}
           path: artifacts/
           compression-level: 0
-          retention-days: 1
+          retention-days: 3
 
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -332,7 +334,7 @@ jobs:
             UniXNU/out/sheng/*/*/tree/build/native-metal/*.log
             UniXNU/out/sheng/*/*/tree/build/sheng-source-storage/*.log
             UniXNU/out/sheng/*/*/tree/build/sheng-source-storage/*.command.json
-          retention-days: 1
+          retention-days: 3
 
       - name: Save build inputs
         if: always() && steps.build-images.outcome == 'success' && steps.build-cache.outputs.cache-hit != 'true'
