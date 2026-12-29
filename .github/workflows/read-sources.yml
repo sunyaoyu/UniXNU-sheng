@@ -1,0 +1,25 @@
+name: Retrieve sources
+on:
+  push:
+    branches: [files/6spro-8g128-build]
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: UniXNU/UniXNU
+          ref: 8d507acef18c003e276199af3a72edecf27fa881
+          sparse-checkout: |
+            scripts/unixnu
+            scripts/fetch-actions-artifact.py
+            scripts/make-macos-data-seed.py
+            scripts/make-android-sparse.py
+            scripts/pipeline.py
+            scripts/seed-data-grow.py
+            unixnu
+      - uses: actions/upload-artifact@v4
+        with: {name: pinned-installer-tools, path: scripts, retention-days: 1}
